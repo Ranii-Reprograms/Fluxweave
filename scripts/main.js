@@ -296,15 +296,16 @@ function patchDrillDump(b) {
                 if (to != null && to.block instanceof Drill) return false;
                 return this.super$canDump(to, item);
             },
-            // Drills take items from conveyors (pass-through), but never from
-            // crafters (e.g. a furnace dumping its silicon into the drills) or
-            // from other drills (processDrill moves those itself).
+            // Drills take items from conveyors (pass-through)
             acceptItem(source, item) {
-                // Allowlist: only transport blocks (conveyors, bridges, junctions,
-                // routers, sorters...) may insert items. Crafters of any kind,
-                // drills and everything else are refused.
-                if (source != null && source.block.group !== BlockGroup.transportation) return false;
-                return this.super$acceptItem(source, item);
+            // Only raw materials may enter a drill
+            if (!RAW[item.id]) return false;
+            // Only transport blocks may insert, and never crafters
+            if (source == null) return false;
+            if (source.block.group !== BlockGroup.transportation) return false;
+            if (CrafterClass != null && source.block instanceof CrafterClass) return false;
+            return this.super$acceptItem(source, item);
+            }
             }
         }));
         patchedDrills++;
