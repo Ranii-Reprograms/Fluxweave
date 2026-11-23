@@ -11,7 +11,7 @@
     Machines close to each other work together as one; drills, pumps, factories, generators, reactors. A single input or output serves the whole line.
 
     v1.11.7
-    Drills now accept raw items only, so crafted items like silicon can't enter them. This makes the drills uncloggable when placed alongside factories
+    Drills now accept raw items only, so items from crafters can't enter them. This makes the drills uncloggable when placed alongside factories
     This makes for neat base designs because I have ocd and I cant take it when I see them all wonky ahh
 
     v1.11.3
