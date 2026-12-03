@@ -436,8 +436,8 @@ function processDrill(w, doLiquid) {
     }
 
     let items = drill.items;
-    if (items.total() === 0) return;   // reminder to self: this line regulates all the
-                                  // machines when no exit/output line is reachable
+    if (items.total() === 0) return;
+    if (w.d >= NO_PATH) return;   // no reachable item-output line
 
     let prox = drill.proximity;
     let pSize = prox.size;
@@ -452,8 +452,6 @@ function processDrill(w, doLiquid) {
     for (let ii = 0; ii < ALL_ITEMS.length && budget > 0; ii++) {
         let item = ALL_ITEMS[ii];
         if (items.get(item) <= 0) continue;
-        let distances = resourceDistances("drill", item);
-        if (distances[drill.id] == null) continue;
         while (budget > 0 && items.get(item) > 0) {
             let moved = false;
 
@@ -463,7 +461,7 @@ function processDrill(w, doLiquid) {
 
                 if (target.block instanceof Drill) {
                     let tw = byId[target.id];
-                    if (tw != null && distances[target.id] != null && distances[target.id] < distances[drill.id] && target.items != null &&
+                    if (tw != null && tw.d < w.d && target.items != null &&
                         target.items.get(item) < target.block.itemCapacity) {
                         items.remove(item, 1);
                         target.items.add(item, 1);
