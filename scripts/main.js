@@ -608,9 +608,9 @@ function processFactory(w, doItems) {
                 } else if (mine > theirs) {
                     move = Math.min((mine - theirs) / 2, cap - theirs);
                 }
-                if (move > 0.01) {
+                if (move > 0.01 && t.acceptLiquid(f, L)) {
                     f.liquids.remove(L, move);
-                    t.liquids.add(L, move);
+                    t.handleLiquid(f, L, move);
                 }
             }
         }
@@ -628,9 +628,9 @@ function processFactory(w, doItems) {
                 } else if (mine >= 2 && mine - theirs >= 2) {
                     n = 1;
                 }
-                if (n > 0) {
+                if (n > 0 && t.acceptItem(f, it)) {
                     f.items.remove(it, n);
-                    t.items.add(it, n);
+                    t.handleItem(f, it);
                 }
             }
         }
