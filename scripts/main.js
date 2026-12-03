@@ -306,9 +306,16 @@ function patchDrillDump(b) {
             if (CrafterClass != null && source.block instanceof CrafterClass) return false;
             return this.super$acceptItem(source, item);
             }
-            }
-        }));
+            }));
         patchedDrills++;
+        if (DRILLS_ACCEPT_ITEMS && b.itemFilter != null) {
+        // Drills accept RAW items only (anything an ore/floor/wall can
+        // drop: sand, coal, copper...). Crafted items such as silicon
+        // or graphite are never accepted, so a smelter touching the
+        // drills can't dump its output into them. This is a static
+        // block flag, so it works even if patchDrillDump doesn't.
+            for (let i = 0; i < b.itemFilter.length; i++) b.itemFilter[i] = !!RAW[i];
+            }
     } catch (e) {
         logErr("patchDrillDump " + b.name, e);
     }
@@ -326,14 +333,6 @@ Events.on(EventType.ClientLoadEvent, cons(e => {
               if (KINDS.drill.is(b)) {
                 patchDrillDump(b);
                 b.itemCapacity = Math.max(b.itemCapacity, ITEM_CAPACITY);
-                if (DRILLS_ACCEPT_ITEMS && b.itemFilter != null) {
-                    // Drills accept RAW items only (anything an ore/floor/wall can
-                    // drop: sand, coal, copper...). Crafted items such as silicon
-                    // or graphite are never accepted, so a smelter touching the
-                    // drills can't dump its output into them. This is a static
-                    // block flag, so it works even if patchDrillDump doesn't.
-                    for (let i = 0; i < b.itemFilter.length; i++) b.itemFilter[i] = !!RAW[i];
-                }
             } else if (KINDS.pump.is(b)) {
                 b.liquidCapacity = Math.max(b.liquidCapacity, LIQUID_CAPACITY);
             }
@@ -390,8 +389,13 @@ function processDrill(w, doLiquid) {
     // Try EVERY item type the drill holds, not only items.first(): otherwise
     // an item that cannot move (e.g. sand when the smelter is full of sand)
     // blocks every other item behind it (e.g. the coal the smelter needs).
-    for (let ii = 0; ii < ALL_ITEMS.length && budget > 0; ii++) {
-        let item = ALL_ITEMS[ii];
+    let first = items.first();
+    if (first == null) return;
+    let single = items.get(first) === items.total();
+    let nTypes = single ? 1 : ALL_ITEMS.length;
+    let start = single ? 0 : (w.ii = ((w.ii || 0) + 1) % nTypes);
+    for (let ii = 0; ii < nTypes && budget > 0; ii++) {
+        let item = single ? first : ALL_ITEMS[(start + ii) % nTypes];
         while (budget > 0 && items.get(item) > 0) {
             let moved = false;
 
