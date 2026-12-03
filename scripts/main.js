@@ -122,6 +122,8 @@ let byId = {};   // plain objects: JS Set/Map clear() crashes on Android
 let tick = 0;
 let dirty = false;
 let lastChange = 0;
+let drillDistanceCache = {};
+let pumpDistanceCache = {};
 
 function logErr(where, e) {
     try { Log.err("[Fluxweave] error in " + where + ": " + e); } catch (_) {}
@@ -167,12 +169,67 @@ function isInputFeeder(t, machine) {
     return false;
 }
 
+// Build a resource-specific distance map. A chain member is an exit only
+// when the adjacent building accepts this exact item or liquid.
+function resourceDistances(kind, resource) {
+    let cache = kind === "drill" ? drillDistanceCache : pumpDistanceCache;
+    let key = resource.id;
+    if (cache[key] != null) return cache[key];
+
+    let distances = {};
+    let queue = [];
+    let K = KINDS[kind];
+
+    for (let i = 0; i < all.length; i++) {
+        let w = all[i];
+        if (w.k !== kind) continue;
+        let prox = w.b.proximity;
+        for (let j = 0; j < prox.size; j++) {
+            let t = prox.get(j);
+            if (t == null || K.is(t.block) || isInputFeeder(t, w.b)) continue;
+            let accepts = false;
+            try {
+                accepts = kind === "drill"
+                    ? t.acceptItem(w.b, resource)
+                    : t.acceptLiquid(w.b, resource);
+            } catch (_) {}
+            if (accepts) {
+                distances[w.b.id] = 0;
+                queue.push(w);
+                break;
+            }
+        }
+    }
+
+    let head = 0;
+    while (head < queue.length) {
+        let w = queue[head++];
+        let nextDistance = distances[w.b.id] + 1;
+        let prox = w.b.proximity;
+        for (let j = 0; j < prox.size; j++) {
+            let t = prox.get(j);
+            if (t == null || !K.is(t.block) || distances[t.id] != null) continue;
+            let tw = byId[t.id];
+            if (tw != null && tw.k === kind) {
+                distances[t.id] = nextDistance;
+                queue.push(tw);
+            }
+        }
+    }
+
+    cache[key] = distances;
+    return distances;
+}
+
 // Distance of every block to the nearest chain member touching a valid exit.
 // Items/liquid only ever move to a strictly closer member, so they always
 // flow toward the exit and every member can drain completely (no back and forth ping-pong shit).
 
 function rebuildDistances() {
     dirty = false;
+    // Resource-specific paths are invalidated whenever chain topology changes.
+    drillDistanceCache = {};
+    pumpDistanceCache = {};
     let queue = [];
 
     for (let i = 0; i < all.length; i++) {
@@ -379,8 +436,7 @@ function processDrill(w, doLiquid) {
     }
 
     let items = drill.items;
-    if (items.total() === 0) return;
-    if (w.d >= NO_PATH) return;   // reminder to self: this line regulates all the
+    if (items.total() === 0) return;   // reminder to self: this line regulates all the
                                   // machines when no exit/output line is reachable
 
     let prox = drill.proximity;
@@ -395,6 +451,9 @@ function processDrill(w, doLiquid) {
     // blocks every other item behind it (e.g. the coal the smelter needs).
     for (let ii = 0; ii < ALL_ITEMS.length && budget > 0; ii++) {
         let item = ALL_ITEMS[ii];
+        if (items.get(item) <= 0) continue;
+        let distances = resourceDistances("drill", item);
+        if (distances[drill.id] == null) continue;
         while (budget > 0 && items.get(item) > 0) {
             let moved = false;
 
@@ -404,7 +463,7 @@ function processDrill(w, doLiquid) {
 
                 if (target.block instanceof Drill) {
                     let tw = byId[target.id];
-                    if (tw != null && tw.d < w.d && target.items != null &&
+                    if (tw != null && distances[target.id] != null && distances[target.id] < distances[drill.id] && target.items != null &&
                         target.items.get(item) < target.block.itemCapacity) {
                         items.remove(item, 1);
                         target.items.add(item, 1);
@@ -433,17 +492,17 @@ function processPump(w) {
     let liq = pump.liquids;
     let amt = liq.currentAmount();
     if (amt < 0.01) return;
-    if (w.d >= NO_PATH || w.d === 0) return;
-
     let liquid = liq.current();
     if (liquid == null) return;
+    let distances = resourceDistances("pump", liquid);
+    if (distances[pump.id] == null || distances[pump.id] === 0) return;
 
     let prox = pump.proximity;
     for (let j = 0; j < prox.size && amt >= 0.01; j++) {
         let t = prox.get(j);
         if (t == null || !KINDS.pump.is(t.block) || t.liquids == null) continue;
         let tw = byId[t.id];
-        if (tw == null || tw.d >= w.d) continue;
+        if (tw == null || distances[t.id] == null || distances[t.id] >= distances[pump.id]) continue;
 
         let tl = t.liquids;
         if (!(tl.current() == liquid || tl.currentAmount() < 0.2)) continue;
