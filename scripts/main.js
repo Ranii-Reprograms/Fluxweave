@@ -506,6 +506,7 @@ function processPump(w) {
 
         let tl = t.liquids;
         if (!(tl.current() == liquid || tl.currentAmount() < 0.2)) continue;
+        if (!t.acceptLiquid(pump, liquid)) continue;
 
         let space = t.block.liquidCapacity - tl.get(liquid);
         let move = Math.min(amt, space);
