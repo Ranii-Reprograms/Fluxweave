@@ -343,7 +343,7 @@ Events.on(EventType.ContentInitEvent, cons(e => {
             Vars.ui.showInfoToast("Fluxweave: drill patch " + patchedDrills + " drill(s), raw items " + Object.keys(RAW).length, 6);
         }
     } catch (err) {
-        logErr("ClientLoadEvent", err);
+        logErr("ContentInitEvent", err);
     }
 }));
 
