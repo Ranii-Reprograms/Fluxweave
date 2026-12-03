@@ -314,7 +314,7 @@ function patchDrillDump(b) {
     }
 }
 
-Events.on(EventType.ClientLoadEvent, cons(e => {
+Events.on(EventType.ContentInitEvent, cons(e => {
     try {
         RAW = {};
         Vars.content.blocks().each(cons(blk => {
@@ -338,7 +338,10 @@ Events.on(EventType.ClientLoadEvent, cons(e => {
                 b.liquidCapacity = Math.max(b.liquidCapacity, LIQUID_CAPACITY);
             }
         }));
-        Vars.ui.showInfoToast("Fluxweave: drill patch " + patchedDrills + " drill(s), raw items " + Object.keys(RAW).length, 6);
+        // Content initialization also runs on dedicated servers; UI feedback is client-only.
+        if (!Vars.headless && Vars.ui != null) {
+            Vars.ui.showInfoToast("Fluxweave: drill patch " + patchedDrills + " drill(s), raw items " + Object.keys(RAW).length, 6);
+        }
     } catch (err) {
         logErr("ClientLoadEvent", err);
     }
@@ -475,6 +478,9 @@ function processReactor(w) {
 
         let tl = t.liquids;
         if (!(tl.current() == liquid || tl.currentAmount() < 0.2)) continue;
+
+        // Respect the receiving reactor's coolant acceptance rules.
+        if (!t.acceptLiquid(r, liquid)) continue;
 
         let tcap = t.block.liquidCapacity;
         let mine = liq.get(liquid);
