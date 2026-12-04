@@ -3,14 +3,17 @@
   displayName: Fluxweave
   author: Ranii
   subtitle: by The Omega
-  version: "1.11.9"
+  version: "1.11.10"
   minGameVersion: 146
   repo: Ranii-Reprograms/Fluxweave
   description:
     '''
     Machines close to each other work together as one; drills, pumps, factories, generators, reactors. A single input or output serves the whole line.
 
-    v1.11.9
+    v1.11.10
+    Fixed a script error that stopped the mod from loading properly. Drills holding several item types now take turns, so passing items (like titanium through a lead chain) can't get stuck, and the check is much cheaper. Only plain vanilla drills accept items now, so modded drills are left alone
+
+    v1.11.7
     Drills now accept raw items only, so items from crafters can't enter them. This makes the drills uncloggable when placed alongside factories
     This makes for neat base designs because I have ocd and I cant take it when I see them all wonky ahh
 
