@@ -8,13 +8,13 @@ const NO_PATH = 99999;
 const SHARE_FACTORY_ITEMS = true;  // set to false to share only liquids between factories
 const FACTORY_ITEM_INTERVAL = 3;   // share factory items every N frames
                                    // host/device dependent
-const DRILLS_ACCEPT_ITEMS = true;  // makes a drill pass items through them
 
 const PumpClass = (typeof Pump !== "undefined") ? Pump : null;
 const CrafterClass = (typeof GenericCrafter !== "undefined") ? GenericCrafter : null;
 const GeneratorClass = (typeof ConsumeGenerator !== "undefined") ? ConsumeGenerator : null;
 const TurretClass = (typeof BaseTurret !== "undefined") ? BaseTurret : null;
 const ReactorClasses = [];
+
 if (typeof NuclearReactor !== "undefined") ReactorClasses.push(NuclearReactor);
 if (typeof ImpactReactor !== "undefined") ReactorClasses.push(ImpactReactor);
 if (typeof VariableReactor !== "undefined") ReactorClasses.push(VariableReactor);
@@ -276,68 +276,17 @@ function detectExits(w) {
     else if (w.exI && ++w.missI >= 12) { w.exI = false; w.missI = 0; dirty = true; lastChange = tick; }
 }
 
-// Drills now accept items (so conveyors can feed through them), which means
-// vanilla dump()/offload() would also hand items to a neighbouring drill in any
-// direction - that fights processDrill and creates the back-and-forth.
-// Drill -> drill transfer is handled ONLY by processDrill (towards the exit).
-let patchedDrills = 0;
-let RAW = {};
-function patchDrillDump(b) {
-    try {
-        if (!DRILLS_ACCEPT_ITEMS) return;
-        if (b.buildType == null) return;
-        // Only patch plain vanilla drills with the default build class. Modded
-        // drills with their own Drill subclass / custom build keep their logic.
-        if (String(b.getClass().getName()) !== "mindustry.world.blocks.production.Drill") return;
-        let inst = b.buildType.get();
-        if (String(inst.getClass().getName()) !== "mindustry.world.blocks.production.Drill$DrillBuild") return;
-        b.buildType = prov(() => extend(Drill.DrillBuild, b, {
-            canDump(to, item) {
-                if (to != null && to.block instanceof Drill) return false;
-                return this.super$canDump(to, item);
-            },
-            // Drills take items from conveyors (pass-through)
-            acceptItem(source, item) {
-            // Only raw materials may enter a drill
-            if (!RAW[item.id]) return false;
-            // Only transport blocks may insert, and never crafters
-            if (source == null) return false;
-            if (source.block.group !== BlockGroup.transportation) return false;
-            if (CrafterClass != null && source.block instanceof CrafterClass) return false;
-            return this.super$acceptItem(source, item);
-            }
-            }));
-        patchedDrills++;
-        if (DRILLS_ACCEPT_ITEMS && b.itemFilter != null) {
-        // Drills accept RAW items only (anything an ore/floor/wall can
-        // drop: sand, coal, copper...). Crafted items such as silicon
-        // or graphite are never accepted, so a smelter touching the
-        // drills can't dump its output into them. This is a static
-        // block flag, so it works even if patchDrillDump doesn't.
-            for (let i = 0; i < b.itemFilter.length; i++) b.itemFilter[i] = !!RAW[i];
-            }
-    } catch (e) {
-        logErr("patchDrillDump " + b.name, e);
-    }
-}
-
 Events.on(EventType.ClientLoadEvent, cons(e => {
     try {
-        RAW = {};
-        Vars.content.blocks().each(cons(blk => {
-            if (blk.itemDrop != null) RAW[blk.itemDrop.id] = true;
-        }));
         ALL_ITEMS = [];
         Vars.content.items().each(cons(i => ALL_ITEMS.push(i)));
         Vars.content.blocks().each(cons(b => {
-              if (KINDS.drill.is(b)) {
-                patchDrillDump(b);
+            if (KINDS.drill.is(b)) {
                 b.itemCapacity = Math.max(b.itemCapacity, ITEM_CAPACITY);
             } else if (KINDS.pump.is(b)) {
                 b.liquidCapacity = Math.max(b.liquidCapacity, LIQUID_CAPACITY);
             }
         }));
-        Vars.ui.showInfoToast("Fluxweave: drill patch " + patchedDrills + " drill(s), raw items " + Object.keys(RAW).length, 6);
     } catch (err) {
         logErr("ClientLoadEvent", err);
     }
